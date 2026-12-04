@@ -36,19 +36,14 @@ export default async function handler(req, res) {
     }
 
     const selectedModel = model || 'gemini-2.5-flash';
-    const isNewAuthKey = API_KEY.startsWith('AQ.');
-    const apiUrl = isNewAuthKey
-      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${selectedModel}:generateContent?key=${API_KEY}`
-      : `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
-
-    const headers = { 'Content-Type': 'application/json' };
-    if (!isNewAuthKey) {
-      headers['x-goog-api-key'] = API_KEY;
-    }
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
 
     const response = await fetch(apiUrl, {
       method: 'POST',
-      headers,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': API_KEY
+      },
       body: JSON.stringify({
         system_instruction: {
           parts: [{ text: systemInstruction || 'Bạn là trợ lý AI hữu ích.' }]
