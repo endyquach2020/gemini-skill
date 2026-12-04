@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: 'Email c?a b?n ch?a ???c c?p quy?n s? d?ng h? th?ng n?y.' });
   }
 
-  const API_KEY = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6JlQ6NzvexIeybGF40sKiNwP-n7NFApiDTE2YFaeueOzg';
+  const API_KEY = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6JN3u3YOapAYV_VMgoNd9_79M4dNmvDn_pkJXgb24FVmA';
 
   try {
     const parts = [];
