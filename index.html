@@ -182,6 +182,23 @@
       line-height: 1.5;
       box-shadow: 0 2px 6px rgba(37,99,235,0.2);
     }
+    .msg-user-gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .msg-user-thumb {
+      width: 96px;
+      height: 96px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,0.45);
+      cursor: zoom-in;
+      background: #1e3a8a;
+      transition: transform 0.15s;
+    }
+    .msg-user-thumb:hover { transform: scale(1.04); }
     .msg-user-imgs {
       display: inline-block;
       background: rgba(255,255,255,0.2);
@@ -393,6 +410,24 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+
+    /* Lightbox phóng to ảnh khi bấm vào */
+    #imgLightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.85);
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      cursor: zoom-out;
+    }
+    #imgLightbox img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
   </style>
 </head>
 <body>
@@ -429,7 +464,7 @@
         <div class="history-label">Hôm nay</div>
         <div class="history-list" id="historyList"></div>
         <div class="sidebar-note">
-          Lịch sử chỉ lưu trên trình duyệt này, tự xóa sau 7 ngày không dùng. Ảnh và video không được lưu. Cửa sổ ẩn danh sẽ mất lịch sử khi đóng.
+          Lịch sử và ảnh thu nhỏ sản phẩm lưu trên trình duyệt này (tự xóa sau 7 ngày). Bấm vào ảnh để phóng to xem chi tiết.
         </div>
       </aside>
 
@@ -458,7 +493,7 @@
               <button class="send-btn" id="sendBtn" onclick="sendMessage()">Gửi</button>
             </div>
           </div>
-          <div class="footer-ver">v1.3.0 Streaming • Gemini Skill Workspace</div>
+          <div class="footer-ver">v1.4.0 Streaming • Gemini Skill Workspace</div>
         </div>
       </div>
     </div>
@@ -479,6 +514,11 @@
       </div>
       <div class="skill-list" id="skillListContainer"></div>
     </div>
+  </div>
+
+  <!-- Lightbox phóng to ảnh -->
+  <div id="imgLightbox" onclick="this.style.display='none'">
+    <img id="lightboxImg" src="" alt="Preview" />
   </div>
 
   <script>
@@ -560,7 +600,15 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
     }
 
     function saveChats() {
-      localStorage.setItem("gs_chats", JSON.stringify(chats));
+      try {
+        localStorage.setItem("gs_chats", JSON.stringify(chats));
+      } catch (e) {
+        // Nếu đầy bộ nhớ localStorage thì tự xóa bớt cuộc trò chuyện cũ nhất
+        if (chats.length > 1) {
+          chats.pop();
+          saveChats();
+        }
+      }
     }
 
     function renderHistory() {
@@ -606,14 +654,10 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       }
     }
 
-    // Định dạng nội dung AI theo thời gian thực (hỗ trợ cả lúc đang stream dở khối ```)
     function formatAiResponse(rawText) {
       let text = escapeHtml(rawText);
-
-      // 1. Chuyển các khối ```...``` đã đóng hoặc đang stream dở thành khung đen
       text = text.replace(/```(?:\w+)?\n([\s\S]*?)(?:```|$)/g, (_, code) => createDarkBoxHtml(code.trim()));
 
-      // 2. Bắt các dòng "Prompt: ..." hoặc lời thoại ngoặc kép nếu model không dùng ```
       const lines = text.split("\n");
       const processedLines = lines.map(line => {
         const trimmed = line.trim();
@@ -677,6 +721,11 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       }, 1500);
     }
 
+    function openLightbox(src) {
+      document.getElementById("lightboxImg").src = src;
+      document.getElementById("imgLightbox").style.display = "flex";
+    }
+
     function renderMessages() {
       const container = document.getElementById("messagesContainer");
       const chat = chats.find(c => c.id === currentChatId);
@@ -684,8 +733,15 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
 
       container.innerHTML = chat.messages.map((m, idx) => {
         if (m.role === "user") {
-          const imgBadge = m.imageCount ? `<div class="msg-user-imgs">📎 Đã đính kèm ${m.imageCount} ảnh</div><br>` : "";
-          return `<div class="msg-user">${imgBadge}${escapeHtml(m.text || "(Phân tích hình ảnh sản phẩm)")}</div>`;
+          let imgHtml = "";
+          if (Array.isArray(m.thumbs) && m.thumbs.length > 0) {
+            imgHtml = `<div class="msg-user-gallery">` +
+              m.thumbs.map(src => `<img class="msg-user-thumb" src="${src}" onclick="openLightbox('${src}')" title="Bấm để phóng to" />`).join("") +
+              `</div>`;
+          } else if (m.imageCount) {
+            imgHtml = `<div class="msg-user-imgs">📎 Đã đính kèm ${m.imageCount} ảnh</div><br>`;
+          }
+          return `<div class="msg-user">${imgHtml}${escapeHtml(m.text || "(Phân tích hình ảnh sản phẩm)")}</div>`;
         } else {
           return `<div class="msg-ai">
             <div class="msg-ai-tools">
@@ -705,6 +761,7 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       }
     }
 
+    // Tạo đồng thời bản 850px gửi AI và bản thumbnail siêu nhẹ 240px (~10KB) lưu vào lịch sử chat
     function handleFiles(files) {
       Array.from(files).forEach(file => {
         if (!file.type.startsWith("image/")) return;
@@ -712,14 +769,29 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
         reader.onload = e => {
           const img = new Image();
           img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const MAX_W = 850;
-            let w = img.width, h = img.height;
-            if (w > MAX_W) { h = Math.round(h * MAX_W / w); w = MAX_W; }
-            canvas.width = w; canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
-            pendingImages.push({ mimeType: "image/jpeg", base64: dataUrl.split(",")[1], preview: dataUrl });
+            // 1. Bản gửi API (850px)
+            const canvasApi = document.createElement("canvas");
+            const MAX_API = 850;
+            let w1 = img.width, h1 = img.height;
+            if (w1 > MAX_API) { h1 = Math.round(h1 * MAX_API / w1); w1 = MAX_API; }
+            canvasApi.width = w1; canvasApi.height = h1;
+            canvasApi.getContext("2d").drawImage(img, 0, 0, w1, h1);
+            const apiDataUrl = canvasApi.toDataURL("image/jpeg", 0.75);
+
+            // 2. Bản thumbnail lưu lịch sử chat (240px, siêu nhẹ để nhìn lại biết SP nào)
+            const canvasThumb = document.createElement("canvas");
+            const MAX_THUMB = 240;
+            let w2 = img.width, h2 = img.height;
+            if (w2 > MAX_THUMB) { h2 = Math.round(h2 * MAX_THUMB / w2); w2 = MAX_THUMB; }
+            canvasThumb.width = w2; canvasThumb.height = h2;
+            canvasThumb.getContext("2d").drawImage(img, 0, 0, w2, h2);
+            const thumbDataUrl = canvasThumb.toDataURL("image/jpeg", 0.65);
+
+            pendingImages.push({
+              mimeType: "image/jpeg",
+              base64: apiDataUrl.split(",")[1],
+              preview: thumbDataUrl
+            });
             renderPreviews();
           };
           img.src = e.target.result;
@@ -775,7 +847,12 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       }
 
       const imagesToSend = [...pendingImages];
-      chat.messages.push({ role: "user", text, imageCount: imagesToSend.length });
+      chat.messages.push({
+        role: "user",
+        text,
+        imageCount: imagesToSend.length,
+        thumbs: imagesToSend.map(i => i.preview)
+      });
       const aiMsgObj = { role: "ai", text: "" };
       chat.messages.push(aiMsgObj);
       chat.updatedAt = Date.now();
@@ -810,7 +887,6 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
           throw new Error(errJson.error || `Lỗi máy chủ (${res.status})`);
         }
 
-        // Đọc luồng Streaming SSE từng chữ ngay lập tức
         const reader = res.body.getReader();
         const decoder = new TextDecoder("utf-8");
         let buffer = "";
