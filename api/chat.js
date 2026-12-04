@@ -35,7 +35,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const selectedModel = model || 'gemini-2.5-flash';
+   const selectedModel = model || 'gemini-3.5-flash-lite';
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
 
     const response = await fetch(apiUrl, {
