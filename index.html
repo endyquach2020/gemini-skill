@@ -3,707 +3,898 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini Skill</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <!-- Firebase SDK (Auth) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <title>Gemini Skill Workspace</title>
   <style>
-    body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-    .prose pre { background: #1e293b; color: #f8fafc; padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
-    .prose h1, .prose h2, .prose h3 { font-weight: 700; color: #1e3a8a; margin-top: 12px; margin-bottom: 4px; }
-    .prose p { margin-bottom: 8px; line-height: 1.6; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #e9eef6;
+      color: #1f2937;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Màn hình đăng nhập */
+    #loginScreen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+    }
+    .login-card {
+      background: #fff;
+      padding: 36px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+    .login-card h1 { font-size: 24px; color: #1d4ed8; margin-bottom: 8px; }
+    .login-card p { font-size: 14px; color: #64748b; margin-bottom: 20px; }
+    .login-card input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+
+    /* Giao diện chính */
+    #appScreen { display: none; height: 100vh; flex-direction: column; }
+
+    /* Header */
+    header {
+      height: 58px;
+      background: #dbe4f0;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+    .brand { font-weight: 700; font-size: 18px; color: #0f172a; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .status-badge {
+      background: #fff;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #cbd5e1;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+    .dot.busy { background: #f59e0b; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    select, .header-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .user-info { text-align: right; font-size: 12px; line-height: 1.3; }
+    .user-info strong { display: block; color: #0f172a; }
+    .user-info span { color: #64748b; }
+
+    /* Layout 2 cột */
+    .main-container { display: flex; flex: 1; overflow: hidden; }
+
+    /* Sidebar */
+    aside {
+      width: 260px;
+      background: #e2e8f0;
+      border-right: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+    }
+    .new-chat-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 11px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      margin-bottom: 16px;
+    }
+    .new-chat-btn:hover { background: #1d4ed8; }
+    .history-label { font-size: 12px; color: #64748b; margin-bottom: 8px; font-weight: 600; }
+    .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .history-item {
+      background: #cbd5e1;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border: 1px solid transparent;
+    }
+    .history-item.active { background: #dbeafe; border-color: #93c5fd; }
+    .history-meta { overflow: hidden; flex: 1; }
+    .history-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-sub { font-size: 11px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-actions { display: flex; gap: 4px; }
+    .mini-btn {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #94a3b8;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+    .sidebar-note {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 10px;
+      line-height: 1.4;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 8px;
+    }
+
+    /* Khu vực Chat */
+    .chat-area { flex: 1; display: flex; flex-direction: column; background: #e9eef6; }
+    .model-bar {
+      padding: 10px 24px;
+      background: #e2e8f0;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 10%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 14px;
+      max-width: 75%;
+      font-size: 14px;
+      line-height: 1.5;
+      box-shadow: 0 2px 6px rgba(37,99,235,0.2);
+    }
+    .msg-user-imgs {
+      display: inline-block;
+      background: rgba(255,255,255,0.2);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .msg-ai {
+      align-self: flex-start;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 16px 20px;
+      border-radius: 14px;
+      width: 100%;
+      font-size: 14.5px;
+      line-height: 1.6;
+      position: relative;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .msg-ai-tools {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .msg-ai h3 { color: #1d4ed8; font-size: 15px; margin: 14px 0 6px 0; }
+    .msg-ai p { margin-bottom: 8px; }
+
+    /* KHUNG ĐEN CODE / PROMPT GIỐNG MẪU */
+    .dark-prompt-box {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      margin: 10px 0 14px 0;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+    .dark-prompt-header {
+      background: #1e293b;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #334155;
+      font-size: 12.5px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .dark-prompt-actions { display: flex; gap: 6px; }
+    .dark-btn {
+      background: #334155;
+      color: #f1f5f9;
+      border: 1px solid #475569;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .dark-btn:hover { background: #475569; }
+    .dark-prompt-body {
+      padding: 14px 16px;
+      font-family: "Consolas", "Monaco", "Courier New", monospace;
+      font-size: 13.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      outline: none;
+    }
+    .dark-prompt-body[contenteditable="true"] {
+      background: #172033;
+      box-shadow: inset 0 0 0 1px #3b82f6;
+    }
+
+    /* Khung nhập liệu */
+    .input-wrapper {
+      padding: 12px 10% 10px 10%;
+      background: #e2e8f0;
+      border-top: 1px solid #cbd5e1;
+    }
+    .preview-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .preview-item {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #94a3b8;
+    }
+    .preview-item img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-remove {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: rgba(0,0,0,0.7);
+      color: #fff;
+      border: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .input-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    textarea {
+      width: 100%;
+      border: none;
+      background: transparent;
+      resize: none;
+      font-family: inherit;
+      font-size: 14px;
+      min-height: 44px;
+      max-height: 140px;
+      outline: none;
+    }
+    .input-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .attach-btns { display: flex; gap: 8px; }
+    .tool-btn {
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .send-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 7px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .send-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .footer-ver { text-align: center; font-size: 11px; color: #64748b; margin-top: 6px; }
+
+    /* Modal Cài đặt Skill */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-box {
+      background: #fff;
+      width: 92%;
+      max-width: 680px;
+      max-height: 85vh;
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .skill-form {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .skill-form input, .skill-form textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 8px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .skill-list { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .skill-card {
+      border: 1px solid #cbd5e1;
+      padding: 10px 12px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .skill-card-info h4 { font-size: 13.5px; margin-bottom: 3px; }
+    .skill-card-info p {
+      font-size: 12px;
+      color: #64748b;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
   </style>
 </head>
-<body class="h-screen overflow-hidden select-none">
+<body>
 
-  <!-- ========================================================= -->
-  <!-- MÀN HÌNH 1: CỔNG ĐĂNG NHẬP                                -->
-  <!-- ========================================================= -->
-  <div id="loginScreen" class="h-full w-full bg-[#18191c] text-white flex flex-col">
-    <div class="h-14 px-6 border-b border-[#2b2d31] flex items-center justify-between">
-      <span class="font-bold text-lg tracking-wide text-gray-100">Gemini Skill</span>
-    </div>
-
-    <div class="flex-1 flex flex-col items-center justify-center px-4 text-center -mt-12">
-      <h1 class="text-2xl md:text-3xl font-bold text-white mb-3">Đăng nhập để dùng Gemini Skill</h1>
-      <p class="text-sm text-gray-400 max-w-md mb-7 leading-relaxed">
-        Dùng tài khoản Google đã được cấp quyền. Phiên đăng nhập giữ trong 30 ngày.
-      </p>
-      <button onclick="loginWithGoogle()" class="bg-[#6c9bf2] hover:bg-[#5a8be6] text-[#111827] font-semibold px-6 py-2.5 rounded-lg transition shadow-md cursor-pointer">
-        Đăng nhập với Google
-      </button>
-      <p id="loginError" class="text-red-400 text-xs mt-4 hidden"></p>
+  <!-- Màn hình đăng nhập -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <h1>Gemini Skill</h1>
+      <p>Đăng nhập bằng tài khoản Google đã được cấp quyền</p>
+      <input type="email" id="loginEmailInput" value="nhicnttcantho@gmail.com" placeholder="Nhập email của bạn..." />
+      <button class="btn-primary" onclick="handleLogin()">Tiếp tục vào Workspace</button>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MÀN HÌNH 2: GIAO DIỆN LÀM VIỆC CHÍNH                      -->
-  <!-- ========================================================= -->
-  <div id="appScreen" class="hidden h-full w-full bg-[#dbe4f3] flex flex-col text-slate-800">
-    
-    <!-- TOP HEADER BAR -->
-    <header class="h-14 bg-[#dbe4f3] border-b border-[#c5d1e6] px-4 flex items-center justify-between shrink-0">
-      <div class="flex items-center gap-3">
-        <span class="font-bold text-base text-slate-800">Gemini Skill</span>
-      </div>
-
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <div class="bg-[#e8effa] border border-[#c5d1e6] text-slate-700 text-xs font-medium px-3 py-1.5 rounded-full flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="statusText">Sẵn sàng</span>
+  <!-- Màn hình làm việc -->
+  <div id="appScreen">
+    <header>
+      <div class="brand">Gemini Skill</div>
+      <div class="header-right">
+        <div class="status-badge"><span class="dot" id="statusDot"></span><span id="statusText">Sẵn sàng</span></div>
+        <select id="skillSelect"></select>
+        <button class="header-btn" onclick="openSkillModal()">Cài đặt</button>
+        <div class="user-info">
+          <strong id="displayUserEmail"></strong>
+          <span id="displayQuota">Hạn quyền: không giới hạn</span>
         </div>
-
-        <select id="skillSelect" onchange="onSkillChange()" class="bg-[#e8effa] hover:bg-white border border-[#b8c7e0] text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer shadow-xs">
-        </select>
-
-        <button onclick="openSettingsModal()" class="bg-[#e8effa] hover:bg-white border border-[#b8c7e0] text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
-          Cài đặt
-        </button>
-
-        <div class="hidden md:flex flex-col text-right leading-tight px-1">
-          <span id="userEmailDisplay" class="text-xs font-semibold text-slate-800">nhicnttcantho@gmail.com</span>
-          <span id="userQuotaDisplay" class="text-[11px] text-slate-500">Hạn quyền: không giới hạn</span>
-        </div>
-
-        <button onclick="logout()" class="bg-[#e8effa] hover:bg-red-50 hover:text-red-600 border border-[#b8c7e0] text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
-          Đăng xuất
-        </button>
+        <button class="header-btn" onclick="handleLogout()">Đăng xuất</button>
       </div>
     </header>
 
-    <!-- MAIN BODY (2 CỘT) -->
-    <div class="flex-1 flex overflow-hidden">
-      
-      <!-- SIDEBAR TRÁI -->
-      <aside class="w-64 bg-[#d4dfef] border-r border-[#c2cfe3] p-3 flex flex-col justify-between shrink-0">
-        <div class="flex flex-col overflow-hidden h-full">
-          <button onclick="createNewChat()" class="w-full bg-[#2b59c3] hover:bg-[#2248a3] text-white font-semibold text-xs py-2.5 rounded-lg shadow-xs transition mb-4 cursor-pointer">
-            Cuộc chat mới
-          </button>
-
-          <div id="historyList" class="flex-1 overflow-y-auto space-y-3 pr-1 select-text"></div>
-        </div>
-
-        <div class="pt-3 border-t border-[#c2cfe3] text-[11px] text-slate-500 leading-snug">
+    <div class="main-container">
+      <aside>
+        <button class="new-chat-btn" onclick="createNewChat()">Cuộc chat mới</button>
+        <div class="history-label">Hôm nay</div>
+        <div class="history-list" id="historyList"></div>
+        <div class="sidebar-note">
           Lịch sử chỉ lưu trên trình duyệt này, tự xóa sau 7 ngày không dùng. Ảnh và video không được lưu. Cửa sổ ẩn danh sẽ mất lịch sử khi đóng.
         </div>
       </aside>
 
-      <!-- KHUNG CHAT BÊN PHẢI -->
-      <main class="flex-1 flex flex-col bg-[#e2eaf7] overflow-hidden">
-        
-        <div class="px-6 py-2.5 border-b border-[#cfdbee] flex items-center gap-3 bg-[#dde6f5]">
-          <span class="text-xs font-medium text-slate-600">Model</span>
-          <select id="modelSelect" class="bg-[#eef3fc] border border-[#bfd0ea] text-slate-800 text-xs font-medium px-3 py-1.5 rounded-lg outline-none w-72 cursor-pointer">
-           <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (gemini-3.5-flash-lite)</option>
-      <option value="gemini-3.5-flash">Gemini 3.5 Flash (gemini-3.5-flash)</option>
-    <option value="gemini-3.5-pro">Gemini 3.5 Pro (gemini-3.5-pro)</option>
+      <div class="chat-area">
+        <div class="model-bar">
+          <strong>Model</strong>
+          <select id="modelSelect">
+            <option value="gemini-3.5-flash">Gemini 3.5 Flash (gemini-3.5-flash)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (gemini-3.5-flash-lite)</option>
+            <option value="gemini-3.5-pro">Gemini 3.5 Pro (gemini-3.5-pro)</option>
           </select>
         </div>
 
-        <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-4 select-text">
-          <div class="text-center text-xs text-slate-500 mt-10">
-            Chọn một <b>Skill</b> ở góc trên bên phải, sau đó nhập nội dung hoặc đính kèm nhiều ảnh sản phẩm để bắt đầu.
-          </div>
-        </div>
+        <div class="messages" id="messagesContainer"></div>
 
-        <!-- Khu vực nhập liệu phía dưới -->
-        <div class="p-4 bg-[#dbe4f3] border-t border-[#c5d1e6]">
-          <div class="max-w-4xl mx-auto bg-[#eef3fc] border border-[#b8c7e0] rounded-xl p-3 shadow-xs">
-            
-            <!-- Preview nhiều ảnh đính kèm -->
-            <div id="imagePreviewList" class="hidden mb-2 flex flex-wrap items-center gap-2"></div>
-
-            <textarea id="promptInput" rows="2" placeholder="Nhập yêu cầu... (Enter để gửi, Shift+Enter xuống dòng, Ctrl+V để dán nhiều ảnh)" 
-              class="w-full bg-transparent text-sm text-slate-800 placeholder-slate-400 outline-none resize-none"
-              onkeydown="handleKeyDown(event)" onpaste="handlePaste(event)"></textarea>
-
-            <div class="flex items-center justify-between pt-2 border-t border-[#dce5f5] mt-1">
-              <div class="flex items-center gap-2">
-                <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="handleFileSelect(event)" />
-                <button onclick="document.getElementById('fileInput').click()" class="bg-[#e1e9f8] hover:bg-[#d2dff5] text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
-                  Thêm ảnh/video
-                </button>
-                <button onclick="startVoiceInput()" id="voiceBtn" class="bg-[#e1e9f8] hover:bg-[#d2dff5] text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
-                  Nói
-                </button>
+        <div class="input-wrapper">
+          <div class="preview-bar" id="previewBar"></div>
+          <div class="input-box">
+            <textarea id="promptInput" placeholder="Nhập yêu cầu... (Enter để gửi, Shift+Enter xuống dòng, Ctrl+V để dán nhiều ảnh)"></textarea>
+            <div class="input-actions">
+              <div class="attach-btns">
+                <input type="file" id="fileInput" accept="image/*" multiple hidden onchange="handleFiles(this.files)" />
+                <button class="tool-btn" onclick="document.getElementById('fileInput').click()">Thêm ảnh/video</button>
+                <button class="tool-btn" onclick="startVoiceInput()">Nói</button>
               </div>
-
-              <button onclick="sendMessage()" id="sendBtn" class="bg-[#2b59c3] hover:bg-[#2248a3] text-white text-xs font-semibold px-5 py-2 rounded-lg shadow-xs transition cursor-pointer">
-                Gửi
-              </button>
+              <button class="send-btn" id="sendBtn" onclick="sendMessage()">Gửi</button>
             </div>
           </div>
-          <div class="text-center text-[10px] text-slate-400 mt-1.5">v1.1.0 • Gemini Skill Workspace</div>
+          <div class="footer-ver">v1.2.0 • Gemini Skill Workspace</div>
         </div>
-
-      </main>
+      </div>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MODAL CÀI ĐẶT: QUẢN LÝ & THÊM SKILL MỚI                   -->
-  <!-- ========================================================= -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-xl flex flex-col max-h-[90vh]">
-      <div class="flex items-center justify-between border-b pb-3 mb-4">
-        <h2 class="font-bold text-base text-slate-800">Cài đặt & Quản lý danh sách Skill</h2>
-        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+  <!-- Modal Quản lý Skill -->
+  <div class="modal-backdrop" id="skillModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Cài đặt & Quản lý danh sách Skill</h3>
+        <button class="header-btn" onclick="closeSkillModal()">✕</button>
       </div>
-
-      <div class="overflow-y-auto space-y-4 flex-1 pr-1">
-        <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 space-y-2">
-          <div class="text-xs font-bold text-blue-900">+ Thêm Skill mới</div>
-          <input id="newSkillName" type="text" placeholder="Tên Skill (VD: Pov review đồ ăn uống)" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none" />
-          <textarea id="newSkillPrompt" rows="4" placeholder="Nhập System Prompt (vai trò, cấu trúc đầu ra, quy tắc viết lời thoại, Image Prompt...)" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs outline-none"></textarea>
-          <button onclick="addNewSkill()" class="bg-[#2b59c3] text-white text-xs font-semibold px-4 py-1.5 rounded-lg hover:bg-[#2248a3]">Lưu Skill</button>
-        </div>
-
-        <div>
-          <div class="text-xs font-bold text-slate-700 mb-2">Danh sách Skill hiện có:</div>
-          <div id="skillManageList" class="space-y-2"></div>
-        </div>
+      <div class="skill-form">
+        <input type="hidden" id="editSkillIndex" value="-1" />
+        <input type="text" id="skillNameInput" placeholder="Tên Skill (VD: Chiến thần prompt POV)" />
+        <textarea id="skillPromptInput" rows="4" placeholder="Nhập System Prompt (vai trò, cấu trúc đầu ra, quy tắc viết lời thoại, Image Prompt...)"></textarea>
+        <button class="btn-primary" style="width:auto; padding:8px 18px;" onclick="saveSkill()">Lưu Skill</button>
       </div>
+      <div class="skill-list" id="skillListContainer"></div>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // 1. CẤU HÌNH FIREBASE
-    // =========================================================================
-    const firebaseConfig = {
-      apiKey: "YOUR_FIREBASE_API_KEY",
-      authDomain: "YOUR_PROJECT.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID"
-    };
-
-    // Đổi thành false sau khi đã điền firebaseConfig thật ở trên
-    const DEMO_BYPASS_LOGIN = true; 
-
-    if (!DEMO_BYPASS_LOGIN && firebaseConfig.apiKey !== "YOUR_FIREBASE_API_KEY") {
-      firebase.initializeApp(firebaseConfig);
-    }
-
-    // =========================================================================
-    // 2. DỮ LIỆU SKILL MẶC ĐỊNH
-    // =========================================================================
     const DEFAULT_SKILLS = [
       {
-        id: 'pov_food',
-        name: 'Pov review đồ ăn uống',
-        prompt: `Bạn là chuyên gia sáng tạo nội dung TikTok POV review đồ ăn uống chân thật, đời thường.
-Khi người dùng nhập tên sản phẩm hoặc gửi ảnh, hãy xuất ra cấu trúc rõ ràng gồm:
-1. **Prompt (Lời thoại Voiceover tiếng Việt)**: Tự nhiên, gần gũi, mở đầu cuốn hút ("Các bác ơi..."), mô tả hương vị giòn rụm/thơm ngon và kêu gọi bấm vào giỏ hàng.
-2. **Phân cảnh 1 & Image Prompt**: Mô tả chi tiết góc quay POV cầm trên tay bằng tiếng Anh để tạo ảnh AI (Whisk/Midjourney), tỷ lệ dọc 9:16, ánh sáng tự nhiên.`
+        name: "Chiến thần prompt POV (Có thoại)",
+        prompt: `Bạn là chuyên gia sáng tạo kịch bản video review sản phẩm góc nhìn thứ nhất (POV) chân thật cho TikTok/Reels/Shorts (15-30 giây).
+Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấu trúc rõ ràng gồm:
+1. Lời thoại tiếng Việt tự nhiên (Voiceover): Bắt buộc đặt toàn bộ lời thoại vào trong khối mã \`\`\`text ... \`\`\`.
+2. Image Prompt (9:16, photorealistic, tiếng Anh cho Whisk/Midjourney): Mỗi cảnh đặt riêng trong một khối mã \`\`\`text ... \`\`\`.
+3. Video Prompt (Veo 3 / Google Flow có nhúng trực tiếp lời thoại tiếng Việt): Mỗi cảnh đặt riêng trong một khối mã \`\`\`text ... \`\`\`.`
       },
       {
-        id: 'pov_voice',
-        name: 'Chiến thần prompt POV (Có thoại)',
-        prompt: `Tạo kịch bản review sản phẩm góc nhìn thứ nhất (POV) 10-15 giây cho TikTok/Reels. Xuất gồm: Lời thoại tiếng Việt tự nhiên, Image Prompt (tiếng Anh, 9:16, photorealistic), và Video Prompt cho Veo 3 / Google Flow có nhúng trực tiếp lời thoại tiếng Việt.` ```text ... ```
+        name: "Pov review đồ ăn uống",
+        prompt: "Bạn là chuyên gia sáng tạo nội dung TikTok POV review đồ ăn uống chân thật, đời thường. Xuất Lời thoại Voiceover tiếng Việt, Image Prompt và Video Prompt mỗi phần nằm trong một khối mã ```text ... ``` riêng biệt để dễ sao chép."
       },
       {
-        id: 'toan_nang',
-        name: 'Toàn năng',
-        prompt: `Bạn là trợ lý AI toàn năng, trả lời trực diện, súc tích, thực tế và có cấu trúc rõ ràng bằng tiếng Việt.`
-      },
-      {
-        id: 'me_chong',
-        name: 'Mẹ chồng nàng dâu',
-        prompt: `Viết kịch bản tiểu phẩm ngắn chủ đề gia đình, mẹ chồng nàng dâu hài hước, tình cảm để lồng ghép giới thiệu sản phẩm gia dụng một cách khéo léo.`
-      },
-      {
-        id: 'fashion_vip',
-        name: 'VIP thời trang có thoại',
-        prompt: `Tạo kịch bản POV phối đồ, review quần áo/giày dép với góc quay trước gương hoặc nhìn xuống trang phục, kèm lời thoại bắt trend và prompt tạo ảnh/video.`
+        name: "Toàn năng",
+        prompt: "Bạn là trợ lý AI toàn năng, trả lời trực diện, súc tích, thực tế và có cấu trúc rõ ràng bằng tiếng Việt."
       }
     ];
 
-    let skills = JSON.parse(localStorage.getItem('gemini_skills_v1')) || DEFAULT_SKILLS;
-    let chats = JSON.parse(localStorage.getItem('gemini_chats_v1')) || [];
+    let currentUser = localStorage.getItem("gs_user") || "";
+    let skills = JSON.parse(localStorage.getItem("gs_skills") || "null") || DEFAULT_SKILLS;
+    let chats = JSON.parse(localStorage.getItem("gs_chats") || "[]");
     let currentChatId = null;
-    let currentUser = null;
-    let attachedImages = []; // Mảng chứa nhiều ảnh { id, base64, mimeType, name, dataUrl }
+    let pendingImages = [];
 
-    // =========================================================================
-    // 3. XỬ LÝ ĐĂNG NHẬP & PHIÊN 30 NGÀY
-    // =========================================================================
-    function checkAuth() {
-      const savedSession = JSON.parse(localStorage.getItem('gemini_skill_session'));
-      const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+    // Dọn dẹp lịch sử quá 7 ngày
+    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+    chats = chats.filter(c => (Date.now() - c.updatedAt) < SEVEN_DAYS);
+    saveChats();
 
-      if (savedSession && (Date.now() - savedSession.loginAt < THIRTY_DAYS_MS)) {
-        enterApp(savedSession.email);
-      } else {
-        localStorage.removeItem('gemini_skill_session');
-        document.getElementById('loginScreen').classList.remove('hidden');
-        document.getElementById('appScreen').classList.add('hidden');
-      }
+    if (currentUser) initApp();
+
+    function handleLogin() {
+      const email = document.getElementById("loginEmailInput").value.trim().toLowerCase();
+      if (!email) return alert("Vui lòng nhập email!");
+      currentUser = email;
+      localStorage.setItem("gs_user", currentUser);
+      initApp();
     }
 
-    async function loginWithGoogle() {
-      if (DEMO_BYPASS_LOGIN) {
-        const demoEmail = 'nhicnttcantho@gmail.com';
-        localStorage.setItem('gemini_skill_session', JSON.stringify({ email: demoEmail, loginAt: Date.now() }));
-        enterApp(demoEmail);
-        return;
-      }
-
-      try {
-        const provider = new firebase.auth.GoogleAuthProvider();
-        const result = await firebase.auth().signInWithPopup(provider);
-        const email = result.user.email;
-        localStorage.setItem('gemini_skill_session', JSON.stringify({ email, loginAt: Date.now() }));
-        enterApp(email);
-      } catch (err) {
-        const errBox = document.getElementById('loginError');
-        errBox.textContent = 'Lỗi đăng nhập: ' + err.message;
-        errBox.classList.remove('hidden');
-      }
-    }
-
-    function logout() {
-      localStorage.removeItem('gemini_skill_session');
-      if (!DEMO_BYPASS_LOGIN && firebase.apps.length) firebase.auth().signOut();
+    function handleLogout() {
+      localStorage.removeItem("gs_user");
       location.reload();
     }
 
-    function enterApp(email) {
-      currentUser = email;
-      document.getElementById('loginScreen').classList.add('hidden');
-      document.getElementById('appScreen').classList.remove('hidden');
-      document.getElementById('userEmailDisplay').textContent = email;
-
-      cleanOldChats();
+    function initApp() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("appScreen").style.display = "flex";
+      document.getElementById("displayUserEmail").innerText = currentUser;
       renderSkillDropdown();
-      renderHistorySidebar();
-      if (chats.length > 0) {
-        loadChat(chats[0].id);
-      } else {
-        createNewChat();
-      }
-    }
-
-    // =========================================================================
-    // 4. QUẢN LÝ LỊCH SỬ CHAT
-    // =========================================================================
-    function cleanOldChats() {
-      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-      chats = chats.filter(c => (Date.now() - c.updatedAt) < SEVEN_DAYS_MS);
-      saveChats();
-    }
-
-    function saveChats() {
-      localStorage.setItem('gemini_chats_v1', JSON.stringify(chats));
-    }
-
-    function createNewChat() {
-      const selectedSkill = skills.find(s => s.id === document.getElementById('skillSelect').value) || skills[0];
-      const newChat = {
-        id: 'chat_' + Date.now(),
-        title: 'Cuộc chat mới',
-        skillId: selectedSkill.id,
-        skillName: selectedSkill.name,
-        updatedAt: Date.now(),
-        messages: []
-      };
-      chats.unshift(newChat);
-      saveChats();
-      loadChat(newChat.id);
-      renderHistorySidebar();
-    }
-
-    function loadChat(chatId) {
-      currentChatId = chatId;
-      const chat = chats.find(c => c.id === chatId);
-      if (!chat) return;
-
-      document.getElementById('skillSelect').value = chat.skillId;
-      renderMessages(chat.messages);
-      renderHistorySidebar();
-    }
-
-    function renameChat(chatId, event) {
-      event.stopPropagation();
-      const chat = chats.find(c => c.id === chatId);
-      if (!chat) return;
-      const newTitle = prompt('Đổi tên cuộc trò chuyện:', chat.title);
-      if (newTitle && newTitle.trim()) {
-        chat.title = newTitle.trim();
-        saveChats();
-        renderHistorySidebar();
-      }
-    }
-
-    function deleteChat(chatId, event) {
-      event.stopPropagation();
-      chats = chats.filter(c => c.id !== chatId);
-      saveChats();
-      if (currentChatId === chatId) {
-        chats.length > 0 ? loadChat(chats[0].id) : createNewChat();
-      } else {
-        renderHistorySidebar();
-      }
-    }
-
-    function renderHistorySidebar() {
-      const container = document.getElementById('historyList');
-      container.innerHTML = '';
-
-      const todayStr = new Date().toDateString();
-      const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
-
-      const groups = { 'Hôm nay': [], 'Hôm qua': [], 'Trước đó': [] };
-      chats.forEach(c => {
-        const d = new Date(c.updatedAt).toDateString();
-        if (d === todayStr) groups['Hôm nay'].push(c);
-        else if (d === yesterdayStr) groups['Hôm qua'].push(c);
-        else groups['Trước đó'].push(c);
-      });
-
-      Object.entries(groups).forEach(([label, items]) => {
-        if (items.length === 0) return;
-        const groupDiv = document.createElement('div');
-        groupDiv.innerHTML = `<div class="text-[11px] font-semibold text-slate-500 px-2 mb-1">${label}</div>`;
-
-        items.forEach(chat => {
-          const isActive = chat.id === currentChatId;
-          const item = document.createElement('div');
-          item.onclick = () => loadChat(chat.id);
-          item.className = `group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer mb-1 transition ${
-            isActive ? 'bg-[#becce3] text-slate-900 font-medium' : 'hover:bg-[#c8d5ea] text-slate-700'
-          }`;
-
-          item.innerHTML = `
-            <div class="overflow-hidden pr-1">
-              <div class="text-xs truncate">${escapeHtml(chat.title)}</div>
-              <div class="text-[10px] text-slate-500 truncate">${escapeHtml(chat.skillName)}</div>
-            </div>
-            <div class="flex items-center gap-1 shrink-0 opacity-80">
-              <button onclick="renameChat('${chat.id}', event)" class="bg-white/70 hover:bg-white text-[10px] px-1.5 py-0.5 rounded border border-slate-300">Đổi tên</button>
-              <button onclick="deleteChat('${chat.id}', event)" class="bg-white/70 hover:bg-red-100 hover:text-red-600 text-[10px] px-1.5 py-0.5 rounded border border-slate-300">Xóa</button>
-            </div>
-          `;
-          groupDiv.appendChild(item);
-        });
-
-        container.appendChild(groupDiv);
-      });
-    }
-
-    // =========================================================================
-    // 5. HIỂN THỊ TIN NHẮN & NÚT SỬA / SAO CHÉP
-    // =========================================================================
-    function renderMessages(messages) {
-      const box = document.getElementById('chatMessages');
-      if (!messages || messages.length === 0) {
-        box.innerHTML = `<div class="text-center text-xs text-slate-500 mt-12">Nhập nội dung hoặc tải nhiều ảnh sản phẩm lên để chạy Skill đã chọn.</div>`;
-        return;
-      }
-
-      box.innerHTML = '';
-      messages.forEach((msg, index) => {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'max-w-4xl mx-auto';
-
-        if (msg.role === 'user') {
-          wrapper.innerHTML = `
-            <div class="flex justify-end mb-2">
-              <div class="bg-[#2b59c3] text-white text-sm px-4 py-2.5 rounded-2xl rounded-br-xs max-w-xl shadow-xs">
-                ${msg.imageCount ? `<div class="text-[11px] bg-white/20 px-2 py-0.5 rounded mb-1 w-fit">📎 Đã đính kèm ${msg.imageCount} ảnh</div>` : ''}
-                <div class="whitespace-pre-wrap">${escapeHtml(msg.text)}</div>
-              </div>
-            </div>
-          `;
-        } else {
-          wrapper.innerHTML = `
-            <div class="bg-[#eef3fc] border border-[#c5d1e6] rounded-xl p-4 shadow-xs relative">
-              <div class="flex items-center justify-end gap-1.5 mb-2">
-                <button onclick="editMessage(${index})" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-medium px-2.5 py-1 rounded-md cursor-pointer">Sửa</button>
-                <button onclick="copyText(${index}, this)" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-medium px-2.5 py-1 rounded-md cursor-pointer">Sao chép</button>
-              </div>
-              <div id="msg-content-${index}" class="prose text-sm text-slate-800 max-w-none">
-                ${marked.parse(msg.text)}
-              </div>
-            </div>
-          `;
-        }
-        box.appendChild(wrapper);
-      });
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function copyText(index, btn) {
-      const chat = chats.find(c => c.id === currentChatId);
-      if (!chat) return;
-      navigator.clipboard.writeText(chat.messages[index].text);
-      const old = btn.textContent;
-      btn.textContent = 'Đã chép!';
-      setTimeout(() => btn.textContent = old, 1500);
-    }
-
-    function editMessage(index) {
-      const chat = chats.find(c => c.id === currentChatId);
-      if (!chat) return;
-      const updated = prompt('Chỉnh sửa nội dung phản hồi:', chat.messages[index].text);
-      if (updated !== null) {
-        chat.messages[index].text = updated;
-        saveChats();
-        renderMessages(chat.messages);
-      }
-    }
-
-    // =========================================================================
-    // 6. GỬI YÊU CẦU TỚI BACKEND (/api/chat)
-    // =========================================================================
-    async function sendMessage() {
-      const input = document.getElementById('promptInput');
-      const text = input.value.trim();
-      if (!text && attachedImages.length === 0) return;
-
-      const chat = chats.find(c => c.id === currentChatId);
-      const skill = skills.find(s => s.id === document.getElementById('skillSelect').value) || skills[0];
-      const model = document.getElementById('modelSelect').value;
-
-      if (chat.messages.length === 0) {
-        chat.title = text ? text.slice(0, 28) : `Phân tích ${attachedImages.length} ảnh`;
-        chat.skillId = skill.id;
-        chat.skillName = skill.name;
-      }
-
-      const imgCount = attachedImages.length;
-      chat.messages.push({
-        role: 'user',
-        text: text || `(Phân tích ${imgCount} hình ảnh sản phẩm)`,
-        imageCount: imgCount
-      });
-      chat.updatedAt = Date.now();
-      saveChats();
-      renderMessages(chat.messages);
-      renderHistorySidebar();
-
-      const imagesPayload = attachedImages.map(img => ({
-        base64: img.base64,
-        mimeType: img.mimeType
-      }));
-      input.value = '';
-      clearImages();
-
-      const statusEl = document.getElementById('statusText');
-      const sendBtn = document.getElementById('sendBtn');
-      statusEl.textContent = 'Đang viết...';
-      sendBtn.disabled = true;
-
-      try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt: text || 'Hãy thực hiện theo đúng hướng dẫn Skill với các hình ảnh sản phẩm này.',
-            systemInstruction: skill.prompt,
-            model: model,
-            images: imagesPayload,
-            userEmail: currentUser
-          })
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Lỗi kết nối máy chủ');
-
-        if (data.quotaText) {
-          document.getElementById('userQuotaDisplay').textContent = data.quotaText;
-        }
-
-        chat.messages.push({ role: 'assistant', text: data.reply });
-        chat.updatedAt = Date.now();
-        saveChats();
-        renderMessages(chat.messages);
-      } catch (err) {
-        chat.messages.push({ role: 'assistant', text: `⚠️ **Lỗi:** ${err.message}` });
-        renderMessages(chat.messages);
-      } finally {
-        statusEl.textContent = 'Sẵn sàng';
-        sendBtn.disabled = false;
-      }
-    }
-
-    // =========================================================================
-    // 7. XỬ LÝ NHIỀU ẢNH (NÉN NHẸ TỰ ĐỘNG + DÁN CTRL+V)
-    // =========================================================================
-    function compressAndAddImage(file) {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const MAX_DIM = 1280; // Giới hạn chiều rộng/cao tối đa 1280px để gửi siêu nhanh qua Vercel
-          let w = img.width;
-          let h = img.height;
-          if (w > MAX_DIM || h > MAX_DIM) {
-            if (w > h) { h = Math.round((h * MAX_DIM) / w); w = MAX_DIM; }
-            else { w = Math.round((w * MAX_DIM) / h); h = MAX_DIM; }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-          attachedImages.push({
-            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            base64: dataUrl.split(',')[1],
-            mimeType: 'image/jpeg',
-            name: file.name || 'image.jpg',
-            dataUrl: dataUrl
-          });
-          renderImagePreviews();
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function handleFileSelect(e) {
-      if (e.target.files.length > 0) {
-        Array.from(e.target.files).forEach(file => compressAndAddImage(file));
-        e.target.value = '';
-      }
-    }
-
-    function handlePaste(e) {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      let hasImg = false;
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].type.startsWith('image/')) {
-          hasImg = true;
-          compressAndAddImage(items[i].getAsFile());
-        }
-      }
-      if (hasImg) e.preventDefault();
-    }
-
-    function renderImagePreviews() {
-      const box = document.getElementById('imagePreviewList');
-      if (attachedImages.length === 0) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
-        return;
-      }
-      box.classList.remove('hidden');
-      box.innerHTML = attachedImages.map(img => `
-        <div class="flex items-center gap-2 bg-white p-1.5 rounded-lg border border-slate-200 shadow-2xs">
-          <img src="${img.dataUrl}" class="h-11 w-11 object-cover rounded" />
-          <span class="text-xs text-slate-600 max-w-[120px] truncate">${escapeHtml(img.name)}</span>
-          <button onclick="removeImage('${img.id}')" class="text-xs text-red-500 font-bold px-1.5 hover:bg-red-50 rounded cursor-pointer">✕</button>
-        </div>
-      `).join('');
-    }
-
-    function removeImage(id) {
-      attachedImages = attachedImages.filter(img => img.id !== id);
-      renderImagePreviews();
-    }
-
-    function clearImages() {
-      attachedImages = [];
-      document.getElementById('fileInput').value = '';
-      renderImagePreviews();
-    }
-
-    // =========================================================================
-    // 8. TIỆN ÍCH GIỌNG NÓI & QUẢN LÝ SKILL
-    // =========================================================================
-    function startVoiceInput() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert('Trình duyệt của bạn không hỗ trợ nhập giọng nói.');
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'vi-VN';
-      const btn = document.getElementById('voiceBtn');
-      btn.textContent = 'Đang nghe...';
-      recognition.onresult = (event) => {
-        document.getElementById('promptInput').value += ' ' + event.results[0][0].transcript;
-      };
-      recognition.onend = () => btn.textContent = 'Nói';
-      recognition.start();
-    }
-
-    function handleKeyDown(e) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
+      if (chats.length === 0) createNewChat();
+      else {
+        currentChatId = chats[0].id;
+        renderHistory();
+        renderMessages();
       }
     }
 
     function renderSkillDropdown() {
-      const select = document.getElementById('skillSelect');
-      select.innerHTML = skills.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      const sel = document.getElementById("skillSelect");
+      sel.innerHTML = skills.map((s, idx) => `<option value="${idx}">${s.name}</option>`).join("");
     }
 
-    function onSkillChange() {
-      const chat = chats.find(c => c.id === currentChatId);
-      const skill = skills.find(s => s.id === document.getElementById('skillSelect').value);
-      if (chat && skill) {
-        chat.skillId = skill.id;
-        chat.skillName = skill.name;
+    function createNewChat() {
+      const id = "chat_" + Date.now();
+      chats.unshift({
+        id,
+        title: "Cuộc chat mới",
+        skillName: skills[document.getElementById("skillSelect").value || 0]?.name || "Skill",
+        updatedAt: Date.now(),
+        messages: []
+      });
+      currentChatId = id;
+      saveChats();
+      renderHistory();
+      renderMessages();
+    }
+
+    function saveChats() {
+      localStorage.setItem("gs_chats", JSON.stringify(chats));
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      list.innerHTML = chats.map(c => `
+        <div class="history-item ${c.id === currentChatId ? 'active' : ''}" onclick="selectChat('${c.id}')">
+          <div class="history-meta">
+            <div class="history-title">${escapeHtml(c.title)}</div>
+            <div class="history-sub">${escapeHtml(c.skillName)}</div>
+          </div>
+          <div class="history-actions" onclick="event.stopPropagation()">
+            <button class="mini-btn" onclick="renameChat('${c.id}')">Đổi tên</button>
+            <button class="mini-btn" onclick="deleteChat('${c.id}')">Xóa</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function selectChat(id) {
+      currentChatId = id;
+      renderHistory();
+      renderMessages();
+    }
+
+    function renameChat(id) {
+      const chat = chats.find(c => c.id === id);
+      const newName = prompt("Nhập tên mới:", chat.title);
+      if (newName && newName.trim()) {
+        chat.title = newName.trim();
         saveChats();
-        renderHistorySidebar();
+        renderHistory();
       }
     }
 
-    function openSettingsModal() {
-      document.getElementById('settingsModal').classList.remove('hidden');
-      renderSkillManageList();
+    function deleteChat(id) {
+      chats = chats.filter(c => c.id !== id);
+      if (chats.length === 0) createNewChat();
+      else {
+        currentChatId = chats[0].id;
+        saveChats();
+        renderHistory();
+        renderMessages();
+      }
     }
 
-    function closeSettingsModal() {
-      document.getElementById('settingsModal').classList.add('hidden');
+    // Định dạng nội dung AI: biến code block hoặc các dòng Prompt/Thoại thành khung đen chuẩn
+    function formatAiResponse(rawText) {
+      let text = escapeHtml(rawText);
+
+      // 1. Chuyển cặp dấu ```...``` thành khung đen
+      text = text.replace(/```(?:\w+)?\n([\s\S]*?)```/g, (_, code) => createDarkBoxHtml(code.trim()));
+
+      // 2. Bắt các dòng "Prompt: ..." hoặc lời thoại nằm trong ngoặc kép nếu model quên dùng ```
+      const lines = text.split("\n");
+      const processedLines = lines.map(line => {
+        const trimmed = line.trim();
+        if (/^(?:\*\*)?Prompt:(?:\*\*)?\s*/i.test(trimmed)) {
+          const clean = trimmed.replace(/^(?:\*\*)?Prompt:(?:\*\*)?\s*/i, "");
+          return createDarkBoxHtml(clean);
+        }
+        if (/^&quot;.{25,}&quot;$/.test(trimmed)) {
+          const clean = trimmed.replace(/^&quot;|&quot;$/g, "");
+          return createDarkBoxHtml(clean);
+        }
+        return line;
+      });
+
+      let html = processedLines.join("\n");
+      html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
+      html = html.replace(/\n/g, "<br>");
+      // Dọn thẻ <br> thừa quanh khung đen
+      html = html.replace(/(<br>)+(<div class="dark-prompt-box">)/g, "$2");
+      html = html.replace(/(<\/div>)(<br>)+/g, "$1");
+      return html;
     }
 
-    function renderSkillManageList() {
-      const list = document.getElementById('skillManageList');
-      list.innerHTML = skills.map((s, idx) => `
-        <div class="border border-slate-200 rounded-lg p-2.5 flex items-start justify-between gap-2 bg-slate-50">
-          <div>
-            <div class="text-xs font-bold text-slate-800">${escapeHtml(s.name)}</div>
-            <div class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(s.prompt)}</div>
+    function createDarkBoxHtml(content) {
+      return `<div class="dark-prompt-box">
+        <div class="dark-prompt-header">
+          <span>Prompt</span>
+          <div class="dark-prompt-actions">
+            <button type="button" class="dark-btn" onclick="toggleEditDarkBox(this)">Sửa</button>
+            <button type="button" class="dark-btn" onclick="copyDarkBox(this)">Sao chép</button>
           </div>
-          <button onclick="deleteSkill(${idx})" class="text-red-500 hover:bg-red-50 text-xs px-2 py-1 rounded">Xóa</button>
         </div>
-      `).join('');
+        <div class="dark-prompt-body">${content}</div>
+      </div>`;
     }
 
-    function addNewSkill() {
-      const name = document.getElementById('newSkillName').value.trim();
-      const promptText = document.getElementById('newSkillPrompt').value.trim();
-      if (!name || !promptText) return alert('Vui lòng nhập đầy đủ Tên Skill và System Prompt!');
-      skills.push({ id: 'skill_' + Date.now(), name, prompt: promptText });
-      localStorage.setItem('gemini_skills_v1', JSON.stringify(skills));
-      document.getElementById('newSkillName').value = '';
-      document.getElementById('newSkillPrompt').value = '';
+    function toggleEditDarkBox(btn) {
+      const box = btn.closest(".dark-prompt-box");
+      const body = box.querySelector(".dark-prompt-body");
+      const isEditing = body.getAttribute("contenteditable") === "true";
+      if (isEditing) {
+        body.setAttribute("contenteditable", "false");
+        btn.innerText = "Sửa";
+      } else {
+        body.setAttribute("contenteditable", "true");
+        body.focus();
+        btn.innerText = "Xong";
+      }
+    }
+
+    function copyDarkBox(btn) {
+      const box = btn.closest(".dark-prompt-box");
+      const body = box.querySelector(".dark-prompt-body");
+      navigator.clipboard.writeText(body.innerText.trim());
+      const old = btn.innerText;
+      btn.innerText = "Đã chép!";
+      btn.style.background = "#15803d";
+      setTimeout(() => {
+        btn.innerText = old;
+        btn.style.background = "#334155";
+      }, 1500);
+    }
+
+    function renderMessages() {
+      const container = document.getElementById("messagesContainer");
+      const chat = chats.find(c => c.id === currentChatId);
+      if (!chat) return;
+
+      container.innerHTML = chat.messages.map((m, idx) => {
+        if (m.role === "user") {
+          const imgBadge = m.imageCount ? `<div class="msg-user-imgs">📎 Đã đính kèm ${m.imageCount} ảnh</div><br>` : "";
+          return `<div class="msg-user">${imgBadge}${escapeHtml(m.text || "(Phân tích hình ảnh sản phẩm)")}</div>`;
+        } else {
+          return `<div class="msg-ai">
+            <div class="msg-ai-tools">
+              <button class="mini-btn" onclick="copyFullMsg(${idx})">Sao chép toàn bộ</button>
+            </div>
+            <div>${formatAiResponse(m.text)}</div>
+          </div>`;
+        }
+      }).join("");
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function copyFullMsg(idx) {
+      const chat = chats.find(c => c.id === currentChatId);
+      if (chat && chat.messages[idx]) {
+        navigator.clipboard.writeText(chat.messages[idx].text);
+        alert("Đã sao chép toàn bộ nội dung!");
+      }
+    }
+
+    // Xử lý ảnh & nén nhẹ để gửi siêu nhanh
+    function handleFiles(files) {
+      Array.from(files).forEach(file => {
+        if (!file.type.startsWith("image/")) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const MAX_W = 850;
+            let w = img.width, h = img.height;
+            if (w > MAX_W) { h = Math.round(h * MAX_W / w); w = MAX_W; }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+            pendingImages.push({ mimeType: "image/jpeg", base64: dataUrl.split(",")[1], preview: dataUrl });
+            renderPreviews();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.addEventListener("paste", e => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const files = [];
+      for (let item of items) {
+        if (item.type.startsWith("image/")) files.push(item.getAsFile());
+      }
+      if (files.length) handleFiles(files);
+    });
+
+    function renderPreviews() {
+      const bar = document.getElementById("previewBar");
+      bar.innerHTML = pendingImages.map((img, i) => `
+        <div class="preview-item">
+          <img src="${img.preview}" />
+          <button class="preview-remove" onclick="removePreview(${i})">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function removePreview(i) {
+      pendingImages.splice(i, 1);
+      renderPreviews();
+    }
+
+    document.getElementById("promptInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    async function sendMessage() {
+      const input = document.getElementById("promptInput");
+      const text = input.value.trim();
+      if (!text && pendingImages.length === 0) return;
+
+      const chat = chats.find(c => c.id === currentChatId);
+      const skill = skills[document.getElementById("skillSelect").value || 0];
+      const model = document.getElementById("modelSelect").value;
+
+      if (chat.messages.length === 0) {
+        chat.title = text ? text.slice(0, 32) : "Phân tích sản phẩm";
+        chat.skillName = skill.name;
+      }
+
+      const imagesToSend = [...pendingImages];
+      chat.messages.push({ role: "user", text, imageCount: imagesToSend.length });
+      chat.updatedAt = Date.now();
+
+      input.value = "";
+      pendingImages = [];
+      renderPreviews();
+      saveChats();
+      renderHistory();
+      renderMessages();
+
+      setBusy(true);
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: text,
+            systemInstruction: skill.prompt,
+            model,
+            images: imagesToSend.map(i => ({ mimeType: i.mimeType, base64: i.base64 })),
+            userEmail: currentUser
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Lỗi máy chủ");
+        chat.messages.push({ role: "ai", text: data.reply });
+      } catch (err) {
+        chat.messages.push({ role: "ai", text: `⚠️ **Lỗi:** ${err.message}` });
+      } finally {
+        setBusy(false);
+        chat.updatedAt = Date.now();
+        saveChats();
+        renderMessages();
+      }
+    }
+
+    function setBusy(busy) {
+      document.getElementById("sendBtn").disabled = busy;
+      document.getElementById("statusDot").className = busy ? "dot busy" : "dot";
+      document.getElementById("statusText").innerText = busy ? "Đang xử lý..." : "Sẵn sàng";
+    }
+
+    // Quản lý Skill (Có nút Sửa & Xóa)
+    function openSkillModal() {
+      document.getElementById("skillModal").style.display = "flex";
+      renderSkillModalList();
+    }
+    function closeSkillModal() {
+      document.getElementById("skillModal").style.display = "none";
+      document.getElementById("editSkillIndex").value = "-1";
+      document.getElementById("skillNameInput").value = "";
+      document.getElementById("skillPromptInput").value = "";
+    }
+    function renderSkillModalList() {
+      document.getElementById("skillListContainer").innerHTML = skills.map((s, idx) => `
+        <div class="skill-card">
+          <div class="skill-card-info">
+            <h4>${escapeHtml(s.name)}</h4>
+            <p>${escapeHtml(s.prompt)}</p>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="mini-btn" onclick="editSkill(${idx})">Sửa</button>
+            <button class="mini-btn" style="color:#dc2626;" onclick="deleteSkill(${idx})">Xóa</button>
+          </div>
+        </div>
+      `).join("");
+    }
+    function editSkill(idx) {
+      document.getElementById("editSkillIndex").value = idx;
+      document.getElementById("skillNameInput").value = skills[idx].name;
+      document.getElementById("skillPromptInput").value = skills[idx].prompt;
+    }
+    function saveSkill() {
+      const name = document.getElementById("skillNameInput").value.trim();
+      const prompt = document.getElementById("skillPromptInput").value.trim();
+      const editIdx = parseInt(document.getElementById("editSkillIndex").value, 10);
+      if (!name || !prompt) return alert("Nhập đủ tên và nội dung Skill!");
+
+      if (editIdx >= 0) skills[editIdx] = { name, prompt };
+      else skills.unshift({ name, prompt });
+
+      localStorage.setItem("gs_skills", JSON.stringify(skills));
+      document.getElementById("editSkillIndex").value = "-1";
+      document.getElementById("skillNameInput").value = "";
+      document.getElementById("skillPromptInput").value = "";
       renderSkillDropdown();
-      renderSkillManageList();
+      renderSkillModalList();
     }
-
     function deleteSkill(idx) {
-      if (skills.length <= 1) return alert('Phải giữ lại ít nhất 1 Skill!');
+      if (skills.length <= 1) return alert("Phải giữ lại ít nhất 1 Skill!");
       skills.splice(idx, 1);
-      localStorage.setItem('gemini_skills_v1', JSON.stringify(skills));
+      localStorage.setItem("gs_skills", JSON.stringify(skills));
       renderSkillDropdown();
-      renderSkillManageList();
+      renderSkillModalList();
+    }
+
+    function startVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return alert("Trình duyệt chưa hỗ trợ nhập giọng nói.");
+      const rec = new SpeechRecognition();
+      rec.lang = "vi-VN";
+      rec.onresult = e => {
+        document.getElementById("promptInput").value += e.results[0][0].transcript;
+      };
+      rec.start();
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
-
-    checkAuth();
   </script>
 </body>
 </html>
