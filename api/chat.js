@@ -1,76 +1,94 @@
-export default async function handler(req, res) {
+export const config = {
+  runtime: 'edge',
+};
+
+export default async function handler(req) {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
-
-  const { prompt, systemInstruction, model, images, userEmail } = req.body;
-
-  const ALLOWED_USERS = {
-    'nhicnttcantho@gmail.com': 'Hạn quyền: không giới hạn',
-  };
-
-  if (!userEmail || !ALLOWED_USERS[userEmail]) {
-    return res.status(403).json({ error: 'Email của bạn chưa được cấp quyền sử dụng hệ thống này.' });
-  }
-
-  const API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-  if (!API_KEY) {
-    return res.status(500).json({ error: 'Chưa cấu hình biến GEMINI_API_KEY trên Vercel.' });
+    return new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   try {
-    const parts = [];
-    // Luôn có câu lệnh kích hoạt nếu người dùng chỉ gửi ảnh mà không gõ chữ
-    parts.push({ text: prompt || 'Hãy phân tích hình ảnh sản phẩm này và viết kịch bản hoàn chỉnh theo đúng hướng dẫn hệ thống.' });
+    const { prompt, systemInstruction, model, images, userEmail } = await req.json();
+
+    const ALLOWED_USERS = {
+      'nhicnttcantho@gmail.com': 'Hạn quyền: không giới hạn',
+    };
+
+    if (!userEmail || !ALLOWED_USERS[userEmail]) {
+      return new Response(
+        JSON.stringify({ error: 'Email của bạn chưa được cấp quyền sử dụng hệ thống này.' }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+    if (!API_KEY) {
+      return new Response(
+        JSON.stringify({ error: 'Chưa cấu hình biến GEMINI_API_KEY trên Vercel.' }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const parts = [
+      {
+        text: prompt || 'Hãy phân tích hình ảnh sản phẩm này và viết kịch bản hoàn chỉnh theo đúng hướng dẫn hệ thống.',
+      },
+    ];
 
     if (Array.isArray(images) && images.length > 0) {
-      images.forEach(img => {
+      images.forEach((img) => {
         if (img.base64) {
           parts.push({
             inline_data: {
               mime_type: img.mimeType || 'image/jpeg',
-              data: img.base64
-            }
+              data: img.base64,
+            },
           });
         }
       });
     }
 
     const selectedModel = model || 'gemini-3.5-flash';
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:streamGenerateContent?alt=sse`;
 
-    const response = await fetch(apiUrl, {
+    const geminiRes = await fetch(apiUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': API_KEY
+        'x-goog-api-key': API_KEY,
       },
       body: JSON.stringify({
         system_instruction: {
-          parts: [{ text: systemInstruction || 'Bạn là trợ lý AI hữu ích.' }]
+          parts: [{ text: systemInstruction || 'Bạn là trợ lý AI hữu ích.' }],
         },
         contents: [{ role: 'user', parts }],
         generationConfig: {
           maxOutputTokens: 8192,
-          temperature: 0.7
-        }
-      })
+          temperature: 0.7,
+        },
+      }),
     });
 
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error?.message || 'Lỗi từ Google Gemini API');
+    if (!geminiRes.ok) {
+      const errData = await geminiRes.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `Lỗi từ Google Gemini API (${geminiRes.status})`);
     }
 
-    // Gộp tất cả các đoạn text trả về (tránh sót nội dung ở parts[1], parts[2]...)
-    const candidateParts = data.candidates?.[0]?.content?.parts || [];
-    const reply = candidateParts
-      .filter(p => p.text && !p.thought)
-      .map(p => p.text)
-      .join('\n') || 'Không có phản hồi.';
-
-    return res.status(200).json({ reply, quotaText: ALLOWED_USERS[userEmail] });
+    // Chuyển tiếp trực tiếp luồng dữ liệu từ Google về trình duyệt (0 độ trễ, không giới hạn timeout)
+    return new Response(geminiRes.body, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+      },
+    });
   } catch (error) {
-    return res.status(500).json({ error: error.message });
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 }
