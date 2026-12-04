@@ -57,7 +57,6 @@
     /* Giao diện chính */
     #appScreen { display: none; height: 100vh; flex-direction: column; }
 
-    /* Header */
     header {
       height: 58px;
       background: #dbe4f0;
@@ -97,10 +96,8 @@
     .user-info strong { display: block; color: #0f172a; }
     .user-info span { color: #64748b; }
 
-    /* Layout 2 cột */
     .main-container { display: flex; flex: 1; overflow: hidden; }
 
-    /* Sidebar */
     aside {
       width: 260px;
       background: #e2e8f0;
@@ -156,7 +153,6 @@
       padding-top: 8px;
     }
 
-    /* Khu vực Chat */
     .chat-area { flex: 1; display: flex; flex-direction: column; background: #e9eef6; }
     .model-bar {
       padding: 10px 24px;
@@ -212,8 +208,6 @@
       gap: 6px;
       margin-bottom: 8px;
     }
-    .msg-ai h3 { color: #1d4ed8; font-size: 15px; margin: 14px 0 6px 0; }
-    .msg-ai p { margin-bottom: 8px; }
 
     /* KHUNG ĐEN CODE / PROMPT GIỐNG MẪU */
     .dark-prompt-box {
@@ -464,7 +458,7 @@
               <button class="send-btn" id="sendBtn" onclick="sendMessage()">Gửi</button>
             </div>
           </div>
-          <div class="footer-ver">v1.2.0 • Gemini Skill Workspace</div>
+          <div class="footer-ver">v1.3.0 Streaming • Gemini Skill Workspace</div>
         </div>
       </div>
     </div>
@@ -513,7 +507,6 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
     let currentChatId = null;
     let pendingImages = [];
 
-    // Dọn dẹp lịch sử quá 7 ngày
     const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
     chats = chats.filter(c => (Date.now() - c.updatedAt) < SEVEN_DAYS);
     saveChats();
@@ -613,14 +606,14 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       }
     }
 
-    // Định dạng nội dung AI: biến code block hoặc các dòng Prompt/Thoại thành khung đen chuẩn
+    // Định dạng nội dung AI theo thời gian thực (hỗ trợ cả lúc đang stream dở khối ```)
     function formatAiResponse(rawText) {
       let text = escapeHtml(rawText);
 
-      // 1. Chuyển cặp dấu ```...``` thành khung đen
-      text = text.replace(/```(?:\w+)?\n([\s\S]*?)```/g, (_, code) => createDarkBoxHtml(code.trim()));
+      // 1. Chuyển các khối ```...``` đã đóng hoặc đang stream dở thành khung đen
+      text = text.replace(/```(?:\w+)?\n([\s\S]*?)(?:```|$)/g, (_, code) => createDarkBoxHtml(code.trim()));
 
-      // 2. Bắt các dòng "Prompt: ..." hoặc lời thoại nằm trong ngoặc kép nếu model quên dùng ```
+      // 2. Bắt các dòng "Prompt: ..." hoặc lời thoại ngoặc kép nếu model không dùng ```
       const lines = text.split("\n");
       const processedLines = lines.map(line => {
         const trimmed = line.trim();
@@ -639,7 +632,6 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
       html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
       html = html.replace(/\n/g, "<br>");
-      // Dọn thẻ <br> thừa quanh khung đen
       html = html.replace(/(<br>)+(<div class="dark-prompt-box">)/g, "$2");
       html = html.replace(/(<\/div>)(<br>)+/g, "$1");
       return html;
@@ -699,7 +691,7 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
             <div class="msg-ai-tools">
               <button class="mini-btn" onclick="copyFullMsg(${idx})">Sao chép toàn bộ</button>
             </div>
-            <div>${formatAiResponse(m.text)}</div>
+            <div class="ai-content-body">${formatAiResponse(m.text || "⏳ Đang kết nối...")}</div>
           </div>`;
         }
       }).join("");
@@ -710,11 +702,9 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       const chat = chats.find(c => c.id === currentChatId);
       if (chat && chat.messages[idx]) {
         navigator.clipboard.writeText(chat.messages[idx].text);
-        alert("Đã sao chép toàn bộ nội dung!");
       }
     }
 
-    // Xử lý ảnh & nén nhẹ để gửi siêu nhanh
     function handleFiles(files) {
       Array.from(files).forEach(file => {
         if (!file.type.startsWith("image/")) return;
@@ -786,6 +776,8 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
 
       const imagesToSend = [...pendingImages];
       chat.messages.push({ role: "user", text, imageCount: imagesToSend.length });
+      const aiMsgObj = { role: "ai", text: "" };
+      chat.messages.push(aiMsgObj);
       chat.updatedAt = Date.now();
 
       input.value = "";
@@ -794,6 +786,10 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
       saveChats();
       renderHistory();
       renderMessages();
+
+      const container = document.getElementById("messagesContainer");
+      const allAiBodies = container.querySelectorAll(".ai-content-body");
+      const targetBody = allAiBodies[allAiBodies.length - 1];
 
       setBusy(true);
       try {
@@ -808,26 +804,64 @@ Khi người dùng gửi ảnh sản phẩm hoặc mô tả, hãy xuất ra cấ
             userEmail: currentUser
           })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Lỗi máy chủ");
-        chat.messages.push({ role: "ai", text: data.reply });
+
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson.error || `Lỗi máy chủ (${res.status})`);
+        }
+
+        // Đọc luồng Streaming SSE từng chữ ngay lập tức
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const jsonStr = line.slice(6).trim();
+            if (!jsonStr || jsonStr === "[DONE]") continue;
+
+            try {
+              const parsed = JSON.parse(jsonStr);
+              if (parsed.error) throw new Error(parsed.error);
+              const chunkParts = parsed.candidates?.[0]?.content?.parts || [];
+              for (const p of chunkParts) {
+                if (p.text && !p.thought) {
+                  aiMsgObj.text += p.text;
+                  targetBody.innerHTML = formatAiResponse(aiMsgObj.text);
+                  container.scrollTop = container.scrollHeight;
+                }
+              }
+            } catch (parseErr) {
+              if (parseErr.message && !parseErr.message.includes("JSON")) throw parseErr;
+            }
+          }
+        }
+
+        if (!aiMsgObj.text) aiMsgObj.text = "Không có phản hồi từ AI.";
       } catch (err) {
-        chat.messages.push({ role: "ai", text: `⚠️ **Lỗi:** ${err.message}` });
+        aiMsgObj.text = `⚠️ **Lỗi:** ${err.message}`;
+        targetBody.innerHTML = formatAiResponse(aiMsgObj.text);
       } finally {
         setBusy(false);
         chat.updatedAt = Date.now();
         saveChats();
-        renderMessages();
       }
     }
 
     function setBusy(busy) {
       document.getElementById("sendBtn").disabled = busy;
       document.getElementById("statusDot").className = busy ? "dot busy" : "dot";
-      document.getElementById("statusText").innerText = busy ? "Đang xử lý..." : "Sẵn sàng";
+      document.getElementById("statusText").innerText = busy ? "Đang viết..." : "Sẵn sàng";
     }
 
-    // Quản lý Skill (Có nút Sửa & Xóa)
     function openSkillModal() {
       document.getElementById("skillModal").style.display = "flex";
       renderSkillModalList();
