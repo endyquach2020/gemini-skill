@@ -20,7 +20,8 @@ export default async function handler(req, res) {
 
   try {
     const parts = [];
-    if (prompt) parts.push({ text: prompt });
+    // Luôn có câu lệnh kích hoạt nếu người dùng chỉ gửi ảnh mà không gõ chữ
+    parts.push({ text: prompt || 'Hãy phân tích hình ảnh sản phẩm này và viết kịch bản hoàn chỉnh theo đúng hướng dẫn hệ thống.' });
 
     if (Array.isArray(images) && images.length > 0) {
       images.forEach(img => {
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
       });
     }
 
-   const selectedModel = model || 'gemini-3.5-flash-lite';
+    const selectedModel = model || 'gemini-3.5-flash';
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
 
     const response = await fetch(apiUrl, {
@@ -48,7 +49,11 @@ export default async function handler(req, res) {
         system_instruction: {
           parts: [{ text: systemInstruction || 'Bạn là trợ lý AI hữu ích.' }]
         },
-        contents: [{ role: 'user', parts }]
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          maxOutputTokens: 8192,
+          temperature: 0.7
+        }
       })
     });
 
@@ -57,7 +62,13 @@ export default async function handler(req, res) {
       throw new Error(data.error?.message || 'Lỗi từ Google Gemini API');
     }
 
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Không có phản hồi.';
+    // Gộp tất cả các đoạn text trả về (tránh sót nội dung ở parts[1], parts[2]...)
+    const candidateParts = data.candidates?.[0]?.content?.parts || [];
+    const reply = candidateParts
+      .filter(p => p.text && !p.thought)
+      .map(p => p.text)
+      .join('\n') || 'Không có phản hồi.';
+
     return res.status(200).json({ reply, quotaText: ALLOWED_USERS[userEmail] });
   } catch (error) {
     return res.status(500).json({ error: error.message });
