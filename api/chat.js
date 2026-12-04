@@ -6,14 +6,17 @@ export default async function handler(req, res) {
   const { prompt, systemInstruction, model, images, userEmail } = req.body;
 
   const ALLOWED_USERS = {
-    'nhicnttcantho@gmail.com': 'H?n quy?n: kh?ng gi?i h?n',
+    'nhicnttcantho@gmail.com': 'Hạn quyền: không giới hạn',
   };
 
   if (!userEmail || !ALLOWED_USERS[userEmail]) {
-    return res.status(403).json({ error: 'Email c?a b?n ch?a ???c c?p quy?n s? d?ng h? th?ng n?y.' });
+    return res.status(403).json({ error: 'Email của bạn chưa được cấp quyền sử dụng hệ thống này.' });
   }
 
-  const API_KEY = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6IMW0CfLF0SADZOwUeCWP0k87SjVY_4VLpxXh-XPG-2_g';
+  const API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+  if (!API_KEY) {
+    return res.status(500).json({ error: 'Chưa cấu hình biến GEMINI_API_KEY trên Vercel.' });
+  }
 
   try {
     const parts = [];
@@ -33,14 +36,22 @@ export default async function handler(req, res) {
     }
 
     const selectedModel = model || 'gemini-2.5-flash';
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${API_KEY}`;
+    const isNewAuthKey = API_KEY.startsWith('AQ.');
+    const apiUrl = isNewAuthKey
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${selectedModel}:generateContent?key=${API_KEY}`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (!isNewAuthKey) {
+      headers['x-goog-api-key'] = API_KEY;
+    }
 
     const response = await fetch(apiUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         system_instruction: {
-          parts: [{ text: systemInstruction || 'B?n l? tr? l? AI h?u ?ch.' }]
+          parts: [{ text: systemInstruction || 'Bạn là trợ lý AI hữu ích.' }]
         },
         contents: [{ role: 'user', parts }]
       })
@@ -48,10 +59,10 @@ export default async function handler(req, res) {
 
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error?.message || 'L?i t? Google Gemini API');
+      throw new Error(data.error?.message || 'Lỗi từ Google Gemini API');
     }
 
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Kh?ng c? ph?n h?i.';
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Không có phản hồi.';
     return res.status(200).json({ reply, quotaText: ALLOWED_USERS[userEmail] });
   } catch (error) {
     return res.status(500).json({ error: error.message });
